@@ -11,9 +11,11 @@ export interface PlateSpec {
   widthMm: number;
   heightMm: number;
   cornerRadiusMm: number;
+  /** Nivelado: espessura total. Relevo: espessura da placa, sem os elementos. */
   thicknessMm: number;
   mode: 'flush' | 'relief';
   artDepthMm: number;
+  /** Altura padrão dos elementos novos no modo relevo. */
   reliefHeightMm: number;
   baseSlot: Slot;
 }
@@ -34,6 +36,8 @@ export interface TextElement {
   xMm: number;
   yMm: number;
   slot: Slot;
+  /** Modo relevo: quanto o elemento sobe acima da placa; ausente = plate.reliefHeightMm. */
+  heightMm?: number;
 }
 
 export interface SlotColor { slot: Slot; hex: string }
@@ -47,7 +51,8 @@ export interface Project {
   profile: PrintProfile;
 }
 
-export interface ColorRegion { slot: Slot; polygons: Polygon[] }
+/** heightMm só no modo relevo: altura acima da placa (0 = superfície da base). */
+export interface ColorRegion { slot: Slot; polygons: Polygon[]; heightMm?: number }
 /** vertices: xyz achatado; triangles: índices. */
 export interface Mesh { vertices: number[]; triangles: number[] }
 export interface Solid { slot: Slot; name: string; mesh: Mesh }

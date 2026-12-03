@@ -51,4 +51,11 @@ describe('buildRegions', () => {
     const regions = buildRegions(project([text({ fontId: 'nope' })]), fonts);
     expect(regions).toHaveLength(1);
   });
+  it('relief keeps one region per slot and height', () => {
+    const p: Project = { ...project([text({ heightMm: 1 }), text({ text: 'X', yMm: 9, heightMm: 2 }), text({ text: 'Y', yMm: -9, slot: 1 })]) };
+    p.plate = { ...p.plate, mode: 'relief' };
+    const regions = buildRegions(p, fonts);
+    const key = regions.map((r) => `${r.slot}:${r.heightMm}`).sort();
+    expect(key).toEqual(['1:0', '1:1', '2:1', '2:2']);
+  });
 });

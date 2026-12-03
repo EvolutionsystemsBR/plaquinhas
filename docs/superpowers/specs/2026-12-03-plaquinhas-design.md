@@ -16,7 +16,7 @@ App para uso pessoal que desenha plaquinhas multicoloridas (até 4 cores) para i
 | Q4 | Método de cor | AMS lite, 4 slots; cada região do desenho é um objeto/parte com seu filamento |
 | Q5 | Plataforma | Página web local aberta no navegador (arquivo HTML único, funciona via `file://`), todo o processamento no cliente |
 | Q6/Q9 | Impressora | Bambu Lab A1, área de 256 × 256 mm. Sugestões de bico podem incluir qualquer diâmetro (0.2 / 0.4 / 0.6 / 0.8), mesmo que o usuário não o tenha |
-| Q7 | Construção | Por plaquinha, o usuário escolhe **nivelado** (arte nas primeiras camadas, face para a mesa, texto espelhado) ou **relevo** (arte saltada sobre a base) |
+| Q7 | Construção | Por plaquinha, o usuário escolhe **nivelado** (arte nas primeiras camadas, face para a mesa, texto espelhado) ou **relevo** (arte saltada sobre a base). No relevo, a espessura é só a da placa e **cada elemento tem a própria altura sobre a placa** |
 | Q8 | Cores | Até 4, **incluindo a base**. A arte usa no máximo 3 cores além da base |
 | Q10/Q13 | Imprimibilidade | Detecta traço fino demais para o bico, ilha minúscula e vão estreito entre cores. Marca os pontos no preview e sugere correções. Ajustes de parâmetro (bico, altura de camada, tamanho) são aplicados com 1 clique. Correções de geometria (engrossar traço, remover ilha, alargar vão) são aplicadas **uma por vez, com antes/depois**, e o usuário aceita ou recusa |
 | Q11 | Fixação | Nenhuma: placa lisa |
@@ -28,9 +28,9 @@ App para uso pessoal que desenha plaquinhas multicoloridas (até 4 cores) para i
 
 ## Valores padrão (ajustáveis no app)
 
-- Espessura total: 3,0 mm.
+- Espessura: 3,0 mm (total no nivelado; só a placa no relevo).
 - Profundidade da arte no modo nivelado: 0,6 mm.
-- Altura do relevo: 1,0 mm.
+- Altura sobre a placa (relevo, padrão de cada elemento novo): 1,0 mm.
 - Margem do contorno: 3,0 mm.
 - Raio de canto: 3,0 mm.
 - Altura de camada por bico:

@@ -21,6 +21,17 @@ test('exporta um .3mf a partir do HTML aberto via file://', async ({ page }) => 
   const file = await download.path();
   expect(fs.statSync(file).size).toBeGreaterThan(1024);
 
+  await page.getByText('Relevo', { exact: true }).click();
+  const height = page.getByLabel('Altura sobre a placa (mm)', { exact: true }).first();
+  await expect(height).toBeVisible();
+  await expect(height).toHaveValue('1');
+  await height.fill('2');
+  await expect(exportBtn).toBeEnabled({ timeout: 15_000 });
+  await height.fill('0');
+  await expect(page.getByText('Altura sobre a placa precisa ser maior que zero.')).toBeVisible();
+  await expect(exportBtn).toBeDisabled();
+  await height.fill('1.5');
+
   await page.getByLabel('Largura (mm)', { exact: true }).fill('300');
   await expect(page.getByText('256 mm')).toBeVisible();
   await expect(exportBtn).toBeDisabled();

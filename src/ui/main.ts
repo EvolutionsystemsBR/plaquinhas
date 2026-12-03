@@ -3,7 +3,7 @@ import type { Font } from 'opentype.js';
 import { BUILTIN_FONTS, getFont, loadFont, loadFontFile } from '../fonts';
 import { buildRegions } from '../geometry/regions';
 import { buildSolids } from '../geometry/solids';
-import { validatePlate } from '../geometry/outline';
+import { elementHeight, validateProject } from '../geometry/outline';
 import { exportBambu3mf } from '../export/bambu3mf';
 import { DEFAULT_FONT_ID, LAYER_BY_NOZZLE, defaultProject } from '../model/defaults';
 import type { Nozzle, Project, Slot, Solid, TextElement } from '../model/types';
@@ -23,7 +23,7 @@ let solids: Solid[] = [];
 let nextId = 1;
 
 function newText(text = 'Texto'): TextElement {
-  return { id: `t${Date.now()}${nextId++}`, kind: 'text', text, align: 'center', fontId: DEFAULT_FONT_ID, sizeMm: 10, xMm: 0, yMm: 0, slot: 2 };
+  return { id: `t${Date.now()}${nextId++}`, kind: 'text', text, align: 'center', heightMm: project.plate.reliefHeightMm, fontId: DEFAULT_FONT_ID, sizeMm: 10, xMm: 0, yMm: 0, slot: 2 };
 }
 
 const colorOf = (slot: Slot) => project.slots.find((s) => s.slot === slot)!.hex;
@@ -42,8 +42,10 @@ function syncPlateInputs() {
   height.value = String(p.heightMm);
   radius.value = String(p.cornerRadiusMm);
   thickness.value = String(p.thicknessMm);
-  depth.value = String(p.mode === 'flush' ? p.artDepthMm : p.reliefHeightMm);
-  $('depth-label').textContent = p.mode === 'flush' ? 'Profundidade da arte (mm)' : 'Altura do relevo (mm)';
+  depth.value = String(p.artDepthMm);
+  // No relevo, a altura é definida em cada elemento.
+  $('depth-field').hidden = p.mode === 'relief';
+  $('thickness-label').textContent = p.mode === 'flush' ? 'Espessura (mm)' : 'Espessura da placa (mm)';
   const circle = p.shape === 'circle';
   $('height-field').hidden = circle;
   $('radius-field').hidden = circle;
@@ -57,8 +59,7 @@ function readPlate() {
   p.heightMm = num(height, 0);
   p.cornerRadiusMm = num(radius, 0);
   p.thicknessMm = num(thickness, 0);
-  if (p.mode === 'flush') p.artDepthMm = num(depth, 0);
-  else p.reliefHeightMm = num(depth, 0);
+  p.artDepthMm = num(depth, 0);
 }
 
 for (const el of [width, height, radius, thickness, depth]) el.addEventListener('input', () => { readPlate(); schedule(); });
@@ -66,7 +67,7 @@ for (const r of document.querySelectorAll<HTMLInputElement>('input[name="shape"]
   r.addEventListener('change', () => { project.plate.shape = r.value as 'rect' | 'circle'; syncPlateInputs(); schedule(); });
 }
 for (const r of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
-  r.addEventListener('change', () => { project.plate.mode = r.value as 'flush' | 'relief'; syncPlateInputs(); schedule(); });
+  r.addEventListener('change', () => { project.plate.mode = r.value as 'flush' | 'relief'; syncPlateInputs(); renderTexts(); schedule(); });
 }
 
 // ---------- Filamentos ----------
@@ -184,6 +185,12 @@ function renderTexts() {
         field('Y (mm)', numberInput(el.yMm, '0.5', (v) => (el.yMm = v))),
       );
 
+      const heightField = field(
+        'Altura sobre a placa (mm)',
+        numberInput(elementHeight(project, el), '0.1', (v) => (el.heightMm = v)),
+      );
+      heightField.hidden = project.plate.mode !== 'relief';
+
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'ghost remove';
@@ -197,7 +204,7 @@ function renderTexts() {
       const top = document.createElement('div');
       top.className = 'grid2';
       top.append(field('Fonte', font), field('Cor', slot));
-      item.append(field('Texto', text), align, top, grid, remove);
+      item.append(field('Texto', text), align, top, grid, heightField, remove);
       return item;
     }),
   );
@@ -253,7 +260,7 @@ function schedule() {
 
 async function recompute() {
   const gen = ++generation;
-  const errors = validatePlate(project.plate);
+  const errors = validateProject(project);
   errorsEl.replaceChildren(...errors.map((m) => Object.assign(document.createElement('li'), { textContent: m })));
   if (errors.length) { exportBtn.disabled = true; return; }
 

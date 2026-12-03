@@ -74,3 +74,4 @@ button, .file { font: inherit; font-size: 14px; border-radius: 6px; padding: 8px
 }
 .hint-inline { margin: 0; font-size: 13px; color: var(--muted); }
 .field textarea { resize: vertical; line-height: 1.35; }
+[hidden] { display: none !important; }

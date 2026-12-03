@@ -1,6 +1,6 @@
 import type { Font } from 'opentype.js';
 import type { ColorRegion, Polygon, Project, Slot } from '../model/types';
-import { plateOutline } from './outline';
+import { elementHeight, plateOutline } from './outline';
 import { area, difference, intersection, union } from './poly';
 import { textToPolygons } from './text';
 
@@ -13,8 +13,15 @@ const EMPTY_AREA_MM2 = 1e-6;
  */
 export function buildRegions(project: Project, fonts: Map<string, Font>): ColorRegion[] {
   const outline = [plateOutline(project.plate)];
-  const bySlot = new Map<Slot, Polygon[]>();
-  const add = (slot: Slot, ps: Polygon[]) => bySlot.set(slot, [...(bySlot.get(slot) ?? []), ...ps]);
+  const relief = project.plate.mode === 'relief';
+  // No relevo, cada altura vira uma região própria; no nivelado, tudo fica na mesma profundidade.
+  const groups = new Map<string, { slot: Slot; heightMm?: number; polys: Polygon[] }>();
+  const add = (slot: Slot, heightMm: number | undefined, ps: Polygon[]) => {
+    const key = relief ? `${slot}:${heightMm}` : String(slot);
+    const g = groups.get(key) ?? { slot, heightMm: relief ? heightMm : undefined, polys: [] };
+    g.polys.push(...ps);
+    groups.set(key, g);
+  };
   let occupied: Polygon[] = [];
 
   for (let i = project.elements.length - 1; i >= 0; i--) {
@@ -23,15 +30,16 @@ export function buildRegions(project: Project, fonts: Map<string, Font>): ColorR
     if (!font) continue;
     const polys = intersection(textToPolygons(font, el), outline);
     if (!polys.length) continue;
-    add(el.slot, difference(polys, occupied));
+    add(el.slot, elementHeight(project, el), difference(polys, occupied));
     occupied = union([...occupied, ...polys]);
   }
-  add(project.plate.baseSlot, difference(outline, occupied));
+  add(project.plate.baseSlot, 0, difference(outline, occupied));
 
   const regions: ColorRegion[] = [];
-  for (const slot of [1, 2, 3, 4] as Slot[]) {
-    const ps = union(bySlot.get(slot) ?? []);
-    if (area(ps) > EMPTY_AREA_MM2) regions.push({ slot, polygons: ps });
+  const ordered = [...groups.values()].sort((a, b) => a.slot - b.slot || (a.heightMm ?? 0) - (b.heightMm ?? 0));
+  for (const g of ordered) {
+    const ps = union(g.polys);
+    if (area(ps) > EMPTY_AREA_MM2) regions.push(g.heightMm === undefined ? { slot: g.slot, polygons: ps } : { slot: g.slot, polygons: ps, heightMm: g.heightMm });
   }
   return regions;
 }

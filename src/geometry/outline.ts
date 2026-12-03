@@ -1,4 +1,4 @@
-import type { PlateSpec, Polygon, Ring } from '../model/types';
+import type { PlateSpec, Polygon, Project, Ring } from '../model/types';
 import { A1_PROFILE } from '../model/defaults';
 
 const CORNER_SEGMENTS = 16;
@@ -39,15 +39,26 @@ export function plateOutline(plate: PlateSpec): Polygon {
 export function validatePlate(plate: PlateSpec): string[] {
   const errors: string[] = [];
   const h = plate.shape === 'circle' ? plate.widthMm : plate.heightMm;
-  const depthOrRelief = plate.mode === 'flush' ? plate.artDepthMm : plate.reliefHeightMm;
-  const sizes = [plate.widthMm, h, plate.thicknessMm, depthOrRelief];
+  const sizes = [plate.widthMm, h, plate.thicknessMm];
+  if (plate.mode === 'flush') sizes.push(plate.artDepthMm);
   if (sizes.some((v) => !(v > 0))) errors.push('Medidas precisam ser maiores que zero.');
   if (plate.widthMm > A1_PROFILE.bedMm || h > A1_PROFILE.bedMm) {
     errors.push(`Plaquinha maior que a área da A1 (${A1_PROFILE.bedMm} mm).`);
   }
-  const depth = plate.mode === 'flush' ? plate.artDepthMm : plate.reliefHeightMm;
-  if (plate.thicknessMm > 0 && plate.thicknessMm <= depth) {
+  if (plate.mode === 'flush' && plate.thicknessMm > 0 && plate.thicknessMm <= plate.artDepthMm) {
     errors.push('A espessura precisa ser maior que a profundidade da arte.');
+  }
+  return errors;
+}
+
+/** Altura acima da placa de um elemento no modo relevo. */
+export const elementHeight = (project: Project, el: { heightMm?: number }) => el.heightMm ?? project.plate.reliefHeightMm;
+
+/** Validação completa do projeto (placa + elementos); vazio = pode exportar. */
+export function validateProject(project: Project): string[] {
+  const errors = validatePlate(project.plate);
+  if (project.plate.mode === 'relief' && project.elements.some((el) => !(elementHeight(project, el) > 0))) {
+    errors.push('Altura sobre a placa precisa ser maior que zero.');
   }
   return errors;
 }

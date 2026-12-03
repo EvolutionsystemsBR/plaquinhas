@@ -52,25 +52,38 @@ export function extrude(polys: Polygon[], z0: number, z1: number): Mesh {
   return mesh;
 }
 
-/** Regiões de cor → sólidos por slot, empilhados conforme o modo (nivelado ou relevo). */
+/**
+ * Regiões de cor → sólidos. Nivelado: arte de 0 a artDepth (espelhada) e corpo até a espessura.
+ * Relevo: corpo de 0 à espessura da placa e cada região sobe heightMm acima dela.
+ */
 export function buildSolids(project: Project, regions: ColorRegion[]): Solid[] {
   const { plate } = project;
   const T = plate.thicknessMm;
   const flush = plate.mode === 'flush';
   const outline = flush ? mirrorX([plateOutline(plate)]) : [plateOutline(plate)];
-  const artZ0 = flush ? 0 : T - plate.reliefHeightMm;
-  const artZ1 = flush ? plate.artDepthMm : T;
+  const body = () => (flush ? extrude(outline, plate.artDepthMm, T) : extrude(outline, 0, T));
+  const perSlot = new Map<number, number>();
+  for (const r of regions) if ((r.heightMm ?? 1) > 0) perSlot.set(r.slot, (perSlot.get(r.slot) ?? 0) + 1);
 
-  const body = () => (flush ? extrude(outline, plate.artDepthMm, T) : extrude(outline, 0, artZ0));
-  const solids: Solid[] = regions.map((region) => {
-    const polys = flush ? mirrorX(region.polygons) : region.polygons;
-    let mesh = extrude(polys, artZ0, artZ1);
-    if (region.slot === plate.baseSlot) mesh = appendMesh(body(), mesh);
-    return { slot: region.slot, name: `Cor ${region.slot}`, mesh };
-  });
-  // A arte pode cobrir a placa inteira; o corpo continua existindo no slot da base.
-  if (!regions.some((r) => r.slot === plate.baseSlot)) {
-    solids.unshift({ slot: plate.baseSlot, name: `Cor ${plate.baseSlot}`, mesh: body() });
+  let hasBody = false;
+  const solids: Solid[] = [];
+  for (const region of regions) {
+    const h = region.heightMm ?? 0;
+    let mesh: Mesh;
+    if (flush) {
+      mesh = extrude(mirrorX(region.polygons), 0, plate.artDepthMm);
+    } else {
+      mesh = h > 0 ? extrude(region.polygons, T, T + h) : { vertices: [], triangles: [] };
+    }
+    const isBase = region.slot === plate.baseSlot && (flush || h === 0);
+    if (isBase) {
+      mesh = appendMesh(body(), mesh);
+      hasBody = true;
+    }
+    const shared = !flush && !isBase && ((perSlot.get(region.slot) ?? 0) > 1 || region.slot === plate.baseSlot);
+    solids.push({ slot: region.slot, name: shared ? `Cor ${region.slot} (${h} mm)` : `Cor ${region.slot}`, mesh });
   }
+  // A arte pode cobrir a placa inteira; o corpo continua existindo no slot da base.
+  if (!hasBody) solids.unshift({ slot: plate.baseSlot, name: `Cor ${plate.baseSlot}`, mesh: body() });
   return solids;
 }

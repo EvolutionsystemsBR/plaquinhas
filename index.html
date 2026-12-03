@@ -1,5 +1,74 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Plaquinhas 3D</title></head>
-<body><div id="app"></div><script type="module" src="./src/ui/main.ts"></script></body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Plaquinhas 3D</title>
+<link rel="stylesheet" href="./src/ui/style.css" />
+</head>
+<body>
+<main class="app">
+  <aside class="panel">
+    <header class="brand">
+      <h1>Plaquinhas</h1>
+      <p>Para Bambu Lab A1 com AMS lite</p>
+    </header>
+
+    <section class="group" aria-labelledby="g-placa">
+      <h2 id="g-placa">Placa</h2>
+      <div class="seg" role="radiogroup" aria-label="Formato">
+        <label><input type="radio" name="shape" value="rect" checked /> Retangular</label>
+        <label><input type="radio" name="shape" value="circle" /> Circular</label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Largura (mm)</span><input id="width" type="number" min="1" step="0.5" /></label>
+        <label class="field" id="height-field"><span>Altura (mm)</span><input id="height" type="number" min="1" step="0.5" /></label>
+        <label class="field" id="radius-field"><span>Raio do canto (mm)</span><input id="radius" type="number" min="0" step="0.5" /></label>
+        <label class="field"><span>Espessura (mm)</span><input id="thickness" type="number" min="0.2" step="0.1" /></label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Modo">
+        <label><input type="radio" name="mode" value="flush" checked /> Nivelado (face para a mesa)</label>
+        <label><input type="radio" name="mode" value="relief" /> Relevo</label>
+      </div>
+      <label class="field" id="depth-field"><span id="depth-label">Profundidade da arte (mm)</span><input id="depth" type="number" min="0.1" step="0.1" /></label>
+    </section>
+
+    <section class="group" aria-labelledby="g-cores">
+      <h2 id="g-cores">Filamentos</h2>
+      <div class="spools" id="spools"></div>
+      <label class="field"><span>Cor da base</span><select id="base-slot"></select></label>
+    </section>
+
+    <section class="group" aria-labelledby="g-textos">
+      <h2 id="g-textos">Textos</h2>
+      <div id="texts"></div>
+      <div class="row">
+        <button type="button" id="add-text" class="ghost">Adicionar texto</button>
+        <label class="ghost file">Carregar fonte (.ttf/.otf)<input id="font-file" type="file" accept=".ttf,.otf" hidden /></label>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="g-imp">
+      <h2 id="g-imp">Impressão</h2>
+      <div class="grid2">
+        <label class="field"><span>Bico</span><select id="nozzle">
+          <option value="0.2">0.2 mm</option><option value="0.4">0.4 mm</option>
+          <option value="0.6">0.6 mm</option><option value="0.8">0.8 mm</option>
+        </select></label>
+        <label class="field"><span>Camada (mm)</span><input id="layer" type="number" min="0.04" step="0.02" /></label>
+      </div>
+    </section>
+
+    <footer class="export">
+      <ul id="errors" class="errors" role="alert"></ul>
+      <button type="button" id="export" class="primary" disabled>Exportar .3mf (Bambu Studio)</button>
+    </footer>
+  </aside>
+  <section class="stage">
+    <div id="preview" class="preview"></div>
+    <p class="hint" id="status">Arraste para girar, role para aproximar</p>
+  </section>
+</main>
+<script type="module" src="./src/ui/main.ts"></script>
+</body>
 </html>

@@ -18,10 +18,15 @@ export interface PlateSpec {
   baseSlot: Slot;
 }
 
+export type TextAlign = 'left' | 'center' | 'right';
+
 export interface TextElement {
   id: string;
   kind: 'text';
+  /** Pode ter várias linhas separadas por \n. */
   text: string;
+  /** Alinhamento das linhas entre si; ausente = centralizado. */
+  align?: TextAlign;
   fontId: string;
   /** Altura de capitular. */
   sizeMm: number;

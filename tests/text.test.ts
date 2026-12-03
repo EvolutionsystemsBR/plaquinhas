@@ -35,3 +35,35 @@ describe('textToPolygons', () => {
     expect(ps.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('multi-line text', () => {
+  const lines = (ps: ReturnType<typeof textToPolygons>) => {
+    const b = bbox(ps);
+    const mid = (b.minY + b.maxY) / 2;
+    const top = ps.filter((p) => p.outer.every(([, y]) => y > mid));
+    const bottom = ps.filter((p) => p.outer.every(([, y]) => y < mid));
+    return { top: bbox(top), bottom: bbox(bottom) };
+  };
+
+  it('stacks two lines with 1.4x line spacing', () => {
+    const b = bbox(textToPolygons(font, el({ text: 'H\nH', sizeMm: 10 })));
+    expect(Math.abs(b.maxY - b.minY - 24)).toBeLessThan(0.3);
+  });
+  it('centers the whole block on xMm, yMm', () => {
+    const b = bbox(textToPolygons(font, el({ text: 'HHHH\nH', xMm: 4, yMm: 2 })));
+    expect(Math.abs((b.minX + b.maxX) / 2 - 4)).toBeLessThan(0.2);
+    expect(Math.abs((b.minY + b.maxY) / 2 - 2)).toBeLessThan(0.2);
+  });
+  it('aligns lines to the left', () => {
+    const { top, bottom } = lines(textToPolygons(font, el({ text: 'HHHH\nH', align: 'left' })));
+    expect(Math.abs(top.minX - bottom.minX)).toBeLessThan(0.05);
+  });
+  it('aligns lines to the right', () => {
+    const { top, bottom } = lines(textToPolygons(font, el({ text: 'HHHH\nH', align: 'right' })));
+    expect(Math.abs(top.maxX - bottom.maxX)).toBeLessThan(0.05);
+  });
+  it('centers lines by default', () => {
+    const { top, bottom } = lines(textToPolygons(font, el({ text: 'HHHH\nH' })));
+    expect(Math.abs((top.minX + top.maxX) / 2 - (bottom.minX + bottom.maxX) / 2)).toBeLessThan(0.05);
+  });
+});

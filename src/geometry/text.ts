@@ -96,20 +96,41 @@ function layoutCommands(font: Font, text: string, fontSize: number): any[] {
   }
 }
 
-/** Texto → polígonos em mm, altura de capitular = sizeMm, centrado em (xMm, yMm). */
+/** Distância entre linhas de base, em múltiplos da altura de capitular. */
+export const LINE_SPACING = 1.4;
+
+/**
+ * Texto → polígonos em mm, altura de capitular = sizeMm. Cada linha (\n) desce LINE_SPACING × sizeMm;
+ * as linhas se alinham entre si conforme `align` e o bloco inteiro fica centrado em (xMm, yMm).
+ */
 export function textToPolygons(font: Font, el: TextElement): Polygon[] {
   if (!el.text.trim() || !(el.sizeMm > 0)) return [];
   const fontSize = (el.sizeMm * font.unitsPerEm) / capHeightUnits(font);
-  const commands = layoutCommands(font, el.text, fontSize);
-  const polys = fromRings(pathToRings(commands), 'nonzero');
-  if (!polys.length) return [];
+  const align = el.align ?? 'center';
+  const move = (ps: Polygon[], dx: number, dy: number) => {
+    const m = (r: Ring): Ring => r.map(([px, py]) => [px + dx, py + dy]);
+    return ps.map((p) => ({ outer: m(p.outer), holes: p.holes.map(m) }));
+  };
+
+  const all: Polygon[] = [];
+  el.text.split('\n').forEach((line, i) => {
+    if (!line.trim()) return;
+    const polys = fromRings(pathToRings(layoutCommands(font, line, fontSize)), 'nonzero');
+    if (!polys.length) return;
+    const b = bounds(polys);
+    const dx = align === 'left' ? -b.minX : align === 'right' ? -b.maxX : -(b.minX + b.maxX) / 2;
+    all.push(...move(polys, dx, -i * LINE_SPACING * el.sizeMm));
+  });
+  if (!all.length) return [];
+  const b = bounds(all);
+  return move(all, el.xMm - (b.minX + b.maxX) / 2, el.yMm - (b.minY + b.maxY) / 2);
+}
+
+function bounds(ps: Polygon[]) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of polys) for (const [px, py] of p.outer) {
+  for (const p of ps) for (const [px, py] of p.outer) {
     if (px < minX) minX = px; if (px > maxX) maxX = px;
     if (py < minY) minY = py; if (py > maxY) maxY = py;
   }
-  const dx = el.xMm - (minX + maxX) / 2;
-  const dy = el.yMm - (minY + maxY) / 2;
-  const move = (r: Ring): Ring => r.map(([px, py]) => [px + dx, py + dy]);
-  return polys.map((p) => ({ outer: move(p.outer), holes: p.holes.map(move) }));
+  return { minX, minY, maxX, maxY };
 }

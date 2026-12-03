@@ -22,7 +22,7 @@ h1, h2 { font-family: 'Plaquinhas Display', system-ui, sans-serif; font-weight: 
 .group h2 { font-size: 18px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.field input, .field select {
+.field input, .field select, .field textarea {
   font: inherit; font-size: 15px; color: var(--ink); padding: 7px 9px; border: 1px solid var(--line);
   border-radius: 6px; background: #fff; min-width: 0; width: 100%;
 }
@@ -73,3 +73,4 @@ button, .file { font: inherit; font-size: 14px; border-radius: 6px; padding: 8px
   .panel { border-right: 0; }
 }
 .hint-inline { margin: 0; font-size: 13px; color: var(--muted); }
+.field textarea { resize: vertical; line-height: 1.35; }

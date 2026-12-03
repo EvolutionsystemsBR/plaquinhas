@@ -23,7 +23,7 @@ let solids: Solid[] = [];
 let nextId = 1;
 
 function newText(text = 'Texto'): TextElement {
-  return { id: `t${Date.now()}${nextId++}`, kind: 'text', text, fontId: DEFAULT_FONT_ID, sizeMm: 10, xMm: 0, yMm: 0, slot: 2 };
+  return { id: `t${Date.now()}${nextId++}`, kind: 'text', text, align: 'center', fontId: DEFAULT_FONT_ID, sizeMm: 10, xMm: 0, yMm: 0, slot: 2 };
 }
 
 const colorOf = (slot: Slot) => project.slots.find((s) => s.slot === slot)!.hex;
@@ -143,7 +143,8 @@ function renderTexts() {
       item.className = 'text-item';
       item.style.setProperty('--c', colorOf(el.slot));
 
-      const text = document.createElement('input');
+      const text = document.createElement('textarea');
+      text.rows = 2;
       text.value = el.text;
       text.addEventListener('input', () => { el.text = text.value; schedule(); });
 
@@ -158,6 +159,22 @@ function renderTexts() {
         item.style.setProperty('--c', colorOf(el.slot));
         schedule();
       });
+
+      const align = document.createElement('div');
+      align.className = 'seg';
+      align.setAttribute('role', 'radiogroup');
+      align.setAttribute('aria-label', 'Alinhamento');
+      for (const [value, label] of [['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']] as const) {
+        const l = document.createElement('label');
+        const r = document.createElement('input');
+        r.type = 'radio';
+        r.name = `align-${el.id}`;
+        r.value = value;
+        r.checked = (el.align ?? 'center') === value;
+        r.addEventListener('change', () => { el.align = value; schedule(); });
+        l.append(r, ` ${label}`);
+        align.append(l);
+      }
 
       const grid = document.createElement('div');
       grid.className = 'grid3';
@@ -180,7 +197,7 @@ function renderTexts() {
       const top = document.createElement('div');
       top.className = 'grid2';
       top.append(field('Fonte', font), field('Cor', slot));
-      item.append(field('Texto', text), top, grid, remove);
+      item.append(field('Texto', text), align, top, grid, remove);
       return item;
     }),
   );

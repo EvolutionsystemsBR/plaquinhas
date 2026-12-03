@@ -10,7 +10,9 @@ test('exporta um .3mf a partir do HTML aberto via file://', async ({ page }) => 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(page_url);
 
-  await page.getByRole('textbox', { name: 'Texto', exact: true }).first().fill('TESTE');
+  await page.getByRole('textbox', { name: 'Texto', exact: true }).first().fill('TESTE\nSEGUNDA LINHA');
+  await page.getByText('Direita', { exact: true }).first().click();
+  await expect(page.getByRole('radio', { name: 'Direita' }).first()).toBeChecked();
   const exportBtn = page.getByRole('button', { name: 'Exportar .3mf (Bambu Studio)' });
   await expect(exportBtn).toBeEnabled({ timeout: 15_000 });
 

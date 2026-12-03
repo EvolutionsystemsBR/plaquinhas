@@ -10,11 +10,12 @@ function capHeightUnits(font: Font): number {
   return cap && cap > 0 ? cap : 0.7 * font.unitsPerEm;
 }
 
-const segmentsFor = (deviation: number) =>
-  Math.max(1, Math.ceil(Math.sqrt(deviation / FLATTEN_TOLERANCE_MM)));
+const segmentsFor = (deviation: number, tolerance: number) =>
+  Math.max(1, Math.ceil(Math.sqrt(deviation / tolerance)));
 
 /** Converte os comandos de caminho do opentype (y para baixo) em anéis em mm (y para cima). */
-function pathToRings(commands: any[]): Ring[] {
+/** tolerance está nas unidades dos comandos (mm, por padrão). */
+export function pathToRings(commands: any[], tolerance = FLATTEN_TOLERANCE_MM): Ring[] {
   const rings: Ring[] = [];
   let cur: Ring = [];
   let x = 0;
@@ -35,7 +36,7 @@ function pathToRings(commands: any[]): Ring[] {
         break;
       case 'Q': {
         const dev = Math.hypot(x - 2 * c.x1 + c.x, y - 2 * c.y1 + c.y) / 4;
-        const n = segmentsFor(dev);
+        const n = segmentsFor(dev, tolerance);
         for (let i = 1; i <= n; i++) {
           const t = i / n;
           const u = 1 - t;
@@ -47,7 +48,7 @@ function pathToRings(commands: any[]): Ring[] {
         const dev =
           (3 / 4) *
           Math.max(Math.hypot(x - 2 * c.x1 + c.x2, y - 2 * c.y1 + c.y2), Math.hypot(c.x1 - 2 * c.x2 + c.x, c.y1 - 2 * c.y2 + c.y));
-        const n = segmentsFor(dev);
+        const n = segmentsFor(dev, tolerance);
         for (let i = 1; i <= n; i++) {
           const t = i / n;
           const u = 1 - t;

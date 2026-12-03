@@ -1,0 +1,73 @@
+import earcut from 'earcut';
+import type { ColorRegion, Mesh, Polygon, Project, Solid } from '../model/types';
+import { plateOutline } from './outline';
+import { mirrorX } from './poly';
+
+function appendMesh(into: Mesh, m: Mesh): Mesh {
+  const offset = into.vertices.length / 3;
+  into.vertices.push(...m.vertices);
+  for (const i of m.triangles) into.triangles.push(i + offset);
+  return into;
+}
+
+/** Extrusão de polígonos (outer CCW, furos CW) entre z0 e z1, em malha fechada com normais para fora. */
+export function extrude(polys: Polygon[], z0: number, z1: number): Mesh {
+  const mesh: Mesh = { vertices: [], triangles: [] };
+  for (const p of polys) {
+    const rings = [p.outer, ...p.holes];
+    const flat: number[] = [];
+    const holeStarts: number[] = [];
+    for (const r of rings) {
+      if (r !== p.outer) holeStarts.push(flat.length / 2);
+      for (const [x, y] of r) flat.push(x, y);
+    }
+    const n = flat.length / 2;
+    const base = mesh.vertices.length / 3;
+    for (let i = 0; i < n; i++) mesh.vertices.push(flat[2 * i], flat[2 * i + 1], z0);
+    for (let i = 0; i < n; i++) mesh.vertices.push(flat[2 * i], flat[2 * i + 1], z1);
+
+    // Tampas: topo voltado para +z (CCW visto de cima), fundo invertido.
+    const tris = earcut(flat, holeStarts, 2);
+    for (let t = 0; t < tris.length; t += 3) {
+      let [a, b, c] = [tris[t], tris[t + 1], tris[t + 2]];
+      const cross =
+        (flat[2 * b] - flat[2 * a]) * (flat[2 * c + 1] - flat[2 * a + 1]) -
+        (flat[2 * b + 1] - flat[2 * a + 1]) * (flat[2 * c] - flat[2 * a]);
+      if (cross < 0) [b, c] = [c, b];
+      mesh.triangles.push(base + n + a, base + n + b, base + n + c);
+      mesh.triangles.push(base + a, base + c, base + b);
+    }
+
+    // Paredes: em cada aresta a→b, o interior fica à esquerda (outer CCW, furos CW).
+    let start = 0;
+    for (const r of rings) {
+      for (let i = 0; i < r.length; i++) {
+        const a = base + start + i;
+        const b = base + start + ((i + 1) % r.length);
+        mesh.triangles.push(a, b, b + n, a, b + n, a + n);
+      }
+      start += r.length;
+    }
+  }
+  return mesh;
+}
+
+/** Regiões de cor → sólidos por slot, empilhados conforme o modo (nivelado ou relevo). */
+export function buildSolids(project: Project, regions: ColorRegion[]): Solid[] {
+  const { plate } = project;
+  const T = plate.thicknessMm;
+  const flush = plate.mode === 'flush';
+  const outline = flush ? mirrorX([plateOutline(plate)]) : [plateOutline(plate)];
+  const artZ0 = flush ? 0 : T - plate.reliefHeightMm;
+  const artZ1 = flush ? plate.artDepthMm : T;
+
+  return regions.map((region) => {
+    const polys = flush ? mirrorX(region.polygons) : region.polygons;
+    let mesh = extrude(polys, artZ0, artZ1);
+    if (region.slot === plate.baseSlot) {
+      const body = flush ? extrude(outline, plate.artDepthMm, T) : extrude(outline, 0, artZ0);
+      mesh = appendMesh(body, mesh);
+    }
+    return { slot: region.slot, name: `Cor ${region.slot}`, mesh };
+  });
+}

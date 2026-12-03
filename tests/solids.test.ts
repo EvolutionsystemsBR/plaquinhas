@@ -94,4 +94,11 @@ describe('buildSolids', () => {
     const artR = buildSolids(relief, buildRegions(relief, fonts)).find((s) => s.slot === 2)!;
     expect(zRange(artR.mesh)).toEqual([2, 3]);
   });
+  it('keeps the plate body when art covers the whole base', () => {
+    const p = project('flush', []);
+    const solids = buildSolids(p, [{ slot: 2, polygons: [plateOutline(p.plate)] }]);
+    const total = solids.reduce((s, x) => s + volume(x.mesh), 0);
+    const expected = area([plateOutline(p.plate)]) * p.plate.thicknessMm;
+    expect(Math.abs(total - expected) / expected).toBeLessThan(0.01);
+  });
 });

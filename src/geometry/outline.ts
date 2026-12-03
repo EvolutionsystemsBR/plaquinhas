@@ -39,7 +39,8 @@ export function plateOutline(plate: PlateSpec): Polygon {
 export function validatePlate(plate: PlateSpec): string[] {
   const errors: string[] = [];
   const h = plate.shape === 'circle' ? plate.widthMm : plate.heightMm;
-  const sizes = [plate.widthMm, h, plate.thicknessMm];
+  const depthOrRelief = plate.mode === 'flush' ? plate.artDepthMm : plate.reliefHeightMm;
+  const sizes = [plate.widthMm, h, plate.thicknessMm, depthOrRelief];
   if (sizes.some((v) => !(v > 0))) errors.push('Medidas precisam ser maiores que zero.');
   if (plate.widthMm > A1_PROFILE.bedMm || h > A1_PROFILE.bedMm) {
     errors.push(`Plaquinha maior que a área da A1 (${A1_PROFILE.bedMm} mm).`);

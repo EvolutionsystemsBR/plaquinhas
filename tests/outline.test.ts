@@ -32,6 +32,10 @@ describe('validatePlate', () => {
   it('non-positive sizes', () => {
     expect(validatePlate(plate({ heightMm: 0 })).join(' ')).toContain('maiores que zero');
   });
+  it('art depth or relief height must be positive', () => {
+    expect(validatePlate(plate({ artDepthMm: 0 })).join(' ')).toContain('maiores que zero');
+    expect(validatePlate(plate({ mode: 'relief', reliefHeightMm: -1 })).join(' ')).toContain('maiores que zero');
+  });
   it('defaults are valid', () => {
     expect(validatePlate(defaultProject().plate)).toEqual([]);
   });

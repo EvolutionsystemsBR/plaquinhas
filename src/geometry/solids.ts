@@ -61,13 +61,16 @@ export function buildSolids(project: Project, regions: ColorRegion[]): Solid[] {
   const artZ0 = flush ? 0 : T - plate.reliefHeightMm;
   const artZ1 = flush ? plate.artDepthMm : T;
 
-  return regions.map((region) => {
+  const body = () => (flush ? extrude(outline, plate.artDepthMm, T) : extrude(outline, 0, artZ0));
+  const solids: Solid[] = regions.map((region) => {
     const polys = flush ? mirrorX(region.polygons) : region.polygons;
     let mesh = extrude(polys, artZ0, artZ1);
-    if (region.slot === plate.baseSlot) {
-      const body = flush ? extrude(outline, plate.artDepthMm, T) : extrude(outline, 0, artZ0);
-      mesh = appendMesh(body, mesh);
-    }
+    if (region.slot === plate.baseSlot) mesh = appendMesh(body(), mesh);
     return { slot: region.slot, name: `Cor ${region.slot}`, mesh };
   });
+  // A arte pode cobrir a placa inteira; o corpo continua existindo no slot da base.
+  if (!regions.some((r) => r.slot === plate.baseSlot)) {
+    solids.unshift({ slot: plate.baseSlot, name: `Cor ${plate.baseSlot}`, mesh: body() });
+  }
+  return solids;
 }

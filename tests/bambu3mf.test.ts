@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { unzipSync, strFromU8 } from 'fflate';
-import { exportBambu3mf, BAMBU_3MF_PATHS } from '../src/export/bambu3mf';
+import { exportBambu3mf, export3mf, BAMBU_3MF_PATHS } from '../src/export/bambu3mf';
 import { buildSolids } from '../src/geometry/solids';
 import { buildRegions } from '../src/geometry/regions';
 import { defaultProject } from '../src/model/defaults';
@@ -65,5 +65,29 @@ describe('exportBambu3mf', () => {
     expect(cfg.nozzle_diameter[0]).toBe('0.6');
     expect(cfg.layer_height).toBe('0.3');
     expect(cfg.printer_settings_id).toBe('Bambu Lab A1 0.6 nozzle');
+  });
+});
+
+describe('export3mf variants', () => {
+  const p = make();
+  const solids = buildSolids(p, buildRegions(p, fonts));
+  const read = (target: 'bambu' | 'orca') => unzipSync(export3mf(p, solids, target));
+  it('orca variant identifies OrcaSlicer', () => {
+    const files = read('orca');
+    const main = strFromU8(files['3D/3dmodel.model']);
+    expect(main).toMatch(/<metadata name="Application">OrcaSlicer-[\d.]+<\/metadata>/);
+    expect(main).toMatch(/<metadata name="OrcaSlicer">[\d.]+<\/metadata>/);
+    const orca = JSON.parse(strFromU8(files['Metadata/project_settings.config']));
+    const bambu = JSON.parse(strFromU8(read('bambu')['Metadata/project_settings.config']));
+    expect(orca.print_settings_id).toBe(bambu.print_settings_id);
+    expect(orca.printer_settings_id).toBe(bambu.printer_settings_id);
+    expect(orca.filament_colour).toEqual(bambu.filament_colour);
+    expect(Object.keys(files).sort()).toEqual([...BAMBU_3MF_PATHS].sort());
+  });
+  it('bambu variant unchanged', () => {
+    const main = strFromU8(read('bambu')['3D/3dmodel.model']);
+    expect(main).toMatch(/<metadata name="Application">BambuStudio-/);
+    expect(main).not.toContain('name="OrcaSlicer"');
+    expect(read('bambu')).toEqual(unzipSync(exportBambu3mf(p, solids)));
   });
 });

@@ -17,7 +17,13 @@ export const BAMBU_3MF_PATHS = [
   'Metadata/project_settings.config',
 ] as const;
 
-const APP_VERSION = 'BambuStudio-01.10.00.00';
+export type SlicerTarget = 'bambu' | 'orca';
+
+/** Metadados de aplicativo: o OrcaSlicer reconhece os dois e usa os mesmos presets BBL (ver bbs_3mf.cpp do OrcaSlicer). */
+const APP: Record<SlicerTarget, { application: string; configVersion: string; orcaTag?: string }> = {
+  bambu: { application: 'BambuStudio-01.10.00.00', configVersion: '01.10.00.00' },
+  orca: { application: 'OrcaSlicer-2.3.1', configVersion: '2.3.1', orcaTag: '2.3.1' },
+};
 const OBJECTS_PATH = '/3D/Objects/object_1.model';
 const OBJECT_UUID_SUFFIX = '-61cb-4c03-9d28-80fed5dfa1dc';
 const COMPONENT_UUID_SUFFIX = '-b206-40ff-9872-83e8017abed1';
@@ -76,7 +82,8 @@ function objectsModel(solids: Solid[]): string {
   return parts.join('');
 }
 
-function mainModel(solids: Solid[], assemblyId: number): string {
+function mainModel(solids: Solid[], assemblyId: number, target: SlicerTarget): string {
+  const app = APP[target];
   const comps = solids
     .map(
       (_, i) =>
@@ -87,7 +94,8 @@ function mainModel(solids: Solid[], assemblyId: number): string {
   return (
     XML +
     `<model unit="millimeter" xml:lang="en-US" ${NS}>\n` +
-    ` <metadata name="Application">${APP_VERSION}</metadata>\n` +
+    ` <metadata name="Application">${app.application}</metadata>\n` +
+    (app.orcaTag ? ` <metadata name="OrcaSlicer">${app.orcaTag}</metadata>\n` : '') +
     ' <metadata name="BambuStudio:3mfVersion">1</metadata>\n' +
     ' <metadata name="Title">Plaquinha</metadata>\n' +
     ' <resources>\n' +
@@ -136,7 +144,7 @@ function modelSettings(solids: Solid[], assemblyId: number, baseSlot: number): s
   );
 }
 
-function projectSettings(project: Project): string {
+function projectSettings(project: Project, target: SlicerTarget): string {
   const nozzle = project.profile.nozzleMm;
   const colours = ([1, 2, 3, 4] as const).map(
     (slot) => project.slots.find((s) => s.slot === slot)?.hex.toUpperCase() ?? '#FFFFFF',
@@ -145,7 +153,7 @@ function projectSettings(project: Project): string {
   const cfg = {
     from: 'project',
     name: 'project_settings',
-    version: '01.10.00.00',
+    version: APP[target].configVersion,
     printer_model: A1_PROFILE.model,
     printer_settings_id: printer,
     printer_variant: String(nozzle),
@@ -163,16 +171,21 @@ function projectSettings(project: Project): string {
   return JSON.stringify(cfg, null, 4);
 }
 
-/** Gera o .3mf (zip) com as partes já atribuídas aos slots do AMS e o perfil da A1. */
-export function exportBambu3mf(project: Project, solids: Solid[]): Uint8Array {
+/** Gera o .3mf (zip) com as partes já atribuídas aos slots do AMS e o perfil da A1, para o slicer escolhido. */
+export function export3mf(project: Project, solids: Solid[], target: SlicerTarget): Uint8Array {
   const assemblyId = solids.length + 1;
   return zipSync({
     '[Content_Types].xml': strToU8(contentTypes()),
     '_rels/.rels': strToU8(rels('/3D/3dmodel.model')),
-    '3D/3dmodel.model': strToU8(mainModel(solids, assemblyId)),
+    '3D/3dmodel.model': strToU8(mainModel(solids, assemblyId, target)),
     '3D/_rels/3dmodel.model.rels': strToU8(rels(OBJECTS_PATH)),
     '3D/Objects/object_1.model': strToU8(objectsModel(solids)),
     'Metadata/model_settings.config': strToU8(modelSettings(solids, assemblyId, project.plate.baseSlot)),
-    'Metadata/project_settings.config': strToU8(projectSettings(project)),
+    'Metadata/project_settings.config': strToU8(projectSettings(project, target)),
   });
+}
+
+/** Variante Bambu Studio. */
+export function exportBambu3mf(project: Project, solids: Solid[]): Uint8Array {
+  return export3mf(project, solids, 'bambu');
 }

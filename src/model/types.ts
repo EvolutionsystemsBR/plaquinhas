@@ -78,12 +78,25 @@ export type PlateElement = TextElement | ImageElement | IconElement;
 export interface SlotColor { slot: Slot; hex: string }
 export interface PrintProfile { nozzleMm: Nozzle; layerHeightMm: number }
 
+/** Correção de geometria aceita pelo usuário: área (mm, antes do espelhamento) somada a um slot ou removida. */
+export interface GeometryFix {
+  id: string;
+  kind: 'add' | 'remove';
+  /** add: slot que recebe a área. remove: slot de onde sai (null = de todas as artes). */
+  slot: Slot | null;
+  /** Relevo: altura da região alvo. */
+  heightMm?: number;
+  polygons: Polygon[];
+  label: string;
+}
+
 export interface Project {
   version: 1;
   plate: PlateSpec;
   elements: PlateElement[];
   slots: SlotColor[];
   profile: PrintProfile;
+  fixes?: GeometryFix[];
 }
 
 /** heightMm só no modo relevo: altura acima da placa (0 = superfície da base). */

@@ -5,6 +5,7 @@ import { area, difference, intersection, union } from './poly';
 import { textToPolygons } from './text';
 import { iconToPolygons } from '../icons';
 import { imageLayerToMm } from '../art/trace';
+import { applyFixes } from '../printability/fixes';
 
 /** Formas de um elemento em mm, por slot (uma imagem pode ter várias cores). */
 export function elementShapes(el: PlateElement, fonts: Map<string, Font>): { slot: Slot; polygons: Polygon[] }[] {
@@ -55,11 +56,12 @@ export function buildRegions(project: Project, fonts: Map<string, Font>): ColorR
   }
   add(project.plate.baseSlot, 0, difference(outline, occupied));
 
-  const regions: ColorRegion[] = [];
+  let regions: ColorRegion[] = [];
   const ordered = [...groups.values()].sort((a, b) => a.slot - b.slot || (a.heightMm ?? 0) - (b.heightMm ?? 0));
   for (const g of ordered) {
     const ps = union(g.polys);
     if (area(ps) > EMPTY_AREA_MM2) regions.push(g.heightMm === undefined ? { slot: g.slot, polygons: ps } : { slot: g.slot, polygons: ps, heightMm: g.heightMm });
   }
+  if (project.fixes?.length) regions = applyFixes(regions, project.fixes, project);
   return regions;
 }

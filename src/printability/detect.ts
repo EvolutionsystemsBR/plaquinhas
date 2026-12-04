@@ -8,6 +8,8 @@ export interface Issue {
   kind: IssueKind;
   /** Slot da arte com problema; null para vão (espaço entre artes). */
   slot: Slot | null;
+  /** Relevo: altura da região com o problema. */
+  heightMm?: number;
   center: [number, number];
   widthMm?: number;
   areaMm2: number;
@@ -74,13 +76,13 @@ export function detectIssues(project: Project, regions: ColorRegion[]): Issue[] 
     const islands = region.polygons.filter((p) => area([p]) < minIslandMm2);
     for (const p of islands) {
       const c = center(p);
-      issues.push({ id: issueId('island', region.slot, c), kind: 'island', slot: region.slot, center: c, areaMm2: area([p]), polygons: [p] });
+      issues.push({ id: issueId('island', region.slot, c), kind: 'island', slot: region.slot, heightMm: region.heightMm, center: c, areaMm2: area([p]), polygons: [p] });
     }
     const rest = region.polygons.filter((p) => !islands.includes(p));
     for (const part of narrowParts(rest, minLineMm)) {
       const c = center(part.polygon);
       issues.push({
-        id: issueId('thin', region.slot, c), kind: 'thin', slot: region.slot, center: c,
+        id: issueId('thin', region.slot, c), kind: 'thin', slot: region.slot, heightMm: region.heightMm, center: c,
         widthMm: part.width, areaMm2: part.area, polygons: [part.polygon],
       });
     }

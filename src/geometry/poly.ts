@@ -86,10 +86,14 @@ export function mirrorX(ps: Polygon[]): Polygon[] {
   return ps.map((p) => ({ outer: orient(m(p.outer), true), holes: p.holes.map((h) => orient(m(h), false)) }));
 }
 
-/** Offset (positivo = engorda) com junção arredondada; tolerância de arco 0,05 mm. */
+/**
+ * Offset (positivo = engorda) com junção arredondada. A tolerância de arco acompanha o raio
+ * (1%, entre 0,002 e 0,05 mm): com tolerância fixa, raios pequenos viravam chanfros.
+ */
 export function offset(ps: Polygon[], deltaMm: number): Polygon[] {
-  if (!ps.length) return [];
-  const co = new ClipperLib.ClipperOffset(2, 0.05 * SCALE);
+  if (!ps.length || deltaMm === 0) return ps;
+  const arcTolMm = Math.min(0.05, Math.max(0.002, Math.abs(deltaMm) * 0.01));
+  const co = new ClipperLib.ClipperOffset(2, arcTolMm * SCALE);
   co.AddPaths(toPaths(ps), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
   const tree = new ClipperLib.PolyTree();
   co.Execute(tree, deltaMm * SCALE);

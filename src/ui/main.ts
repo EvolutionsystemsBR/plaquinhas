@@ -6,11 +6,15 @@ import { buildSolids } from '../geometry/solids';
 import { contourPieces, elementHeight, validateLayout, validateProject } from '../geometry/outline';
 import { exportBambu3mf } from '../export/bambu3mf';
 import { DEFAULT_FONT_ID, LAYER_BY_NOZZLE, defaultProject } from '../model/defaults';
-import type { IconElement, ImageElement, Nozzle, PlateElement, Project, Slot, Solid, TextElement } from '../model/types';
+import type { ColorRegion, GeometryFix, IconElement, ImageElement, Nozzle, PlateElement, Project, Slot, Solid, TextElement } from '../model/types';
 import { buildImageLayers } from '../art/layers';
 import { decodeDataUrl, decodeImage } from './imageImport';
 import { iconLabel, iconSvg, openIconPicker } from './iconPicker';
 import { renderPreview } from './preview';
+import { detectIssues, type Issue } from '../printability/detect';
+import { applyFixes, proposeFix } from '../printability/fixes';
+import { suggestParameters, type Suggestion } from '../printability/suggest';
+import { renderPrintability } from './printabilityPanel';
 
 const SLOTS: Slot[] = [1, 2, 3, 4];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -361,6 +365,7 @@ nozzle.addEventListener('change', () => {
   project.profile.nozzleMm = n;
   project.profile.layerHeightMm = LAYER_BY_NOZZLE[n];
   layer.value = String(LAYER_BY_NOZZLE[n]);
+  schedule();
 });
 layer.addEventListener('input', () => { if (Number(layer.value) > 0) project.profile.layerHeightMm = Number(layer.value); });
 
@@ -372,8 +377,70 @@ function setStatus(msg: string) { status.textContent = msg; }
 
 let timer: number | undefined;
 let generation = 0;
+// Imprimibilidade: estado da última montagem e da correção em prévia.
+let lastRegions: ColorRegion[] = [];
+let lastFonts = new Map<string, Font>();
+let issues: Issue[] = [];
+let suggestions: Suggestion[] | null = null;
+let pendingFix: GeometryFix | null = null;
+let showBefore = false;
+let focusId: string | undefined;
+
+function syncProfileInputs() {
+  nozzle.value = String(project.profile.nozzleMm);
+  layer.value = String(project.profile.layerHeightMm);
+}
+
+function showRegions() {
+  const regions = pendingFix && !showBefore ? applyFixes(lastRegions, [pendingFix], project) : lastRegions;
+  solids = regions.length ? buildSolids(project, regions) : [];
+  const markers = issues.map((i) => ({ id: i.id, x: i.center[0], y: i.center[1] }));
+  renderPreview($('preview'), solids, project.slots, project.plate.mode === 'flush', markers, focusId);
+}
+
+function renderPanel() {
+  renderPrintability($('printability'), $('fix-bar'), {
+    nozzleMm: project.profile.nozzleMm, issues, suggestions, fixesCount: project.fixes?.length ?? 0, pending: pendingFix, showBefore,
+  }, {
+    show(issue) { focusId = issue.id; showRegions(); },
+    fix(issue) {
+      pendingFix = proposeFix(issue, project);
+      showBefore = false;
+      focusId = issue.id;
+      exportBtn.disabled = true;
+      showRegions();
+      renderPanel();
+    },
+    applySuggestion(sg) {
+      sg.apply(project);
+      syncPlateInputs();
+      syncProfileInputs();
+      renderElements();
+      schedule();
+      setStatus(`Aplicado: ${sg.label}.`);
+    },
+    undoFixes() { project.fixes = []; schedule(); },
+    acceptFix() {
+      if (!pendingFix) return;
+      project.fixes = [...(project.fixes ?? []), pendingFix];
+      setStatus(`Correção aplicada: ${pendingFix.label}.`);
+      pendingFix = null;
+      schedule();
+    },
+    rejectFix() { pendingFix = null; focusId = undefined; showRegions(); renderPanel(); recomputeExportState(); },
+    setBefore(before) { showBefore = before; showRegions(); renderPanel(); },
+  });
+}
+
+let exportBlocked = false;
+function recomputeExportState() {
+  exportBtn.disabled = exportBlocked || !!pendingFix || solids.length === 0;
+}
+
 function schedule() {
   exportBtn.disabled = true;
+  pendingFix = null;
+  focusId = undefined;
   clearTimeout(timer);
   timer = window.setTimeout(recompute, 200);
 }
@@ -397,9 +464,22 @@ async function recompute() {
     const regions = buildRegions(project, fonts);
     const layoutErrors = validateLayout(regions);
     errorsEl.replaceChildren(...layoutErrors.map((m) => Object.assign(document.createElement('li'), { textContent: m })));
-    solids = regions.length ? buildSolids(project, regions) : [];
-    renderPreview($('preview'), solids, project.slots, project.plate.mode === 'flush');
-    exportBtn.disabled = layoutErrors.length > 0 || solids.length === 0;
+    lastRegions = regions;
+    lastFonts = fonts;
+    issues = layoutErrors.length ? [] : detectIssues(project, regions);
+    suggestions = issues.length ? null : [];
+    showRegions();
+    exportBlocked = layoutErrors.length > 0;
+    recomputeExportState();
+    renderPanel();
+    if (issues.length) {
+      // As sugestões montam a peça várias vezes; ficam para depois da pintura.
+      window.setTimeout(() => {
+        if (gen !== generation) return;
+        suggestions = suggestParameters(project, (p) => buildRegions(p, lastFonts));
+        renderPanel();
+      }, 30);
+    }
     const pieces = project.plate.shape === 'contour' && !layoutErrors.length ? contourPieces(regions) : 1;
     $('warnings').textContent =
       pieces > 1

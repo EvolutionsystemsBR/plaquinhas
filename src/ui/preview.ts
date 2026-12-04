@@ -12,6 +12,12 @@ interface View {
   framedSize?: number;
 }
 
+/** Ponto com problema, nas coordenadas das regiões (antes do espelhamento do modo nivelado). */
+export interface Marker { id: string; x: number; y: number }
+
+const MARKER_COLOR = 0xd32f2f;
+const ACTIVE_COLOR = 0xffb300;
+
 const views = new WeakMap<HTMLElement, View | null>();
 
 function createView(container: HTMLElement): View | null {
@@ -57,7 +63,14 @@ function createView(container: HTMLElement): View | null {
  * Desenha os sólidos na mesa, uma cor por slot. Com flipFaceUp (modo nivelado), a peça é
  * girada 180° no eixo Y para mostrar a face da arte como ela fica depois de impressa.
  */
-export function renderPreview(container: HTMLElement, solids: Solid[], slots: SlotColor[], flipFaceUp = false): void {
+export function renderPreview(
+  container: HTMLElement,
+  solids: Solid[],
+  slots: SlotColor[],
+  flipFaceUp = false,
+  markers: Marker[] = [],
+  focusId?: string,
+): void {
   if (!views.has(container)) views.set(container, createView(container));
   const view = views.get(container);
   if (!view) return;
@@ -86,6 +99,29 @@ export function renderPreview(container: HTMLElement, solids: Solid[], slots: Sl
   }
   if (box.isEmpty()) return;
   view.group.position.z = flipFaceUp ? box.max.z : 0;
+
+  // Marcadores: no nivelado as peças estão espelhadas e de face para baixo (z = 0); o grupo as desvira.
+  for (const m of markers) {
+    const active = m.id === focusId;
+    const color = active ? ACTIVE_COLOR : MARKER_COLOR;
+    const mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 });
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(active ? 0.9 : 0.6, 16, 12), mat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(active ? 2.2 : 1.4, 0.18, 8, 32), mat.clone());
+    const x = flipFaceUp ? -m.x : m.x;
+    const z = flipFaceUp ? -0.4 : box.max.z + 0.4;
+    for (const obj of [dot, ring]) {
+      obj.position.set(x, m.y, z);
+      obj.renderOrder = 10;
+      view.group.add(obj);
+    }
+    if (active) {
+      view.group.updateMatrixWorld(true);
+      const target = dot.getWorldPosition(new THREE.Vector3());
+      const shift = target.clone().sub(view.controls.target);
+      view.controls.target.copy(target);
+      view.camera.position.add(shift);
+    }
+  }
 
   const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
   const gridSize = Math.ceil((size * 1.6) / 10) * 10;

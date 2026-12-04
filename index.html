@@ -14,6 +14,14 @@
       <p>Para Bambu Lab A1 com AMS lite</p>
     </header>
 
+    <section class="group" aria-labelledby="g-projeto">
+      <h2 id="g-projeto">Projeto</h2>
+      <div class="row">
+        <button type="button" id="save-project" class="ghost">Salvar projeto</button>
+        <label class="ghost file">Abrir projeto<input id="open-project" type="file" accept=".json,application/json" hidden /></label>
+      </div>
+    </section>
+
     <section class="group" aria-labelledby="g-placa">
       <h2 id="g-placa">Placa</h2>
       <div class="seg" role="radiogroup" aria-label="Formato">
@@ -71,6 +79,10 @@
     <footer class="export">
       <ul id="errors" class="errors" role="alert"></ul>
       <p id="warnings" class="warnings" role="status"></p>
+      <div class="seg" role="radiogroup" aria-label="Slicer">
+        <label><input type="radio" name="slicer" value="bambu" checked /> Bambu Studio</label>
+        <label><input type="radio" name="slicer" value="orca" /> OrcaSlicer</label>
+      </div>
       <button type="button" id="export" class="primary" disabled>Exportar .3mf (Bambu Studio)</button>
     </footer>
   </aside>

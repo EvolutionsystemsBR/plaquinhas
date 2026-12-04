@@ -4,7 +4,8 @@ import { BUILTIN_FONTS, getFont, loadFont, loadFontFile } from '../fonts';
 import { buildRegions } from '../geometry/regions';
 import { buildSolids } from '../geometry/solids';
 import { contourPieces, elementHeight, validateLayout, validateProject } from '../geometry/outline';
-import { exportBambu3mf } from '../export/bambu3mf';
+import { export3mf, type SlicerTarget } from '../export/bambu3mf';
+import { ProjectFileError, parseProjectFile, projectFileName, serializeProject, type StoredFont } from '../project/file';
 import { DEFAULT_FONT_ID, LAYER_BY_NOZZLE, defaultProject } from '../model/defaults';
 import type { ColorRegion, GeometryFix, IconElement, ImageElement, Nozzle, PlateElement, Project, Slot, Solid, TextElement } from '../model/types';
 import { buildImageLayers } from '../art/layers';
@@ -25,7 +26,7 @@ document.head.appendChild(style);
 
 const project: Project = defaultProject();
 project.elements.push(newText('PLAQUINHA'));
-const uploadedFonts: { id: string; label: string }[] = [];
+const uploadedFonts: StoredFont[] = [];
 let solids: Solid[] = [];
 let nextId = 1;
 
@@ -345,8 +346,9 @@ $<HTMLInputElement>('font-file').addEventListener('change', async (e) => {
   const file = input.files?.[0];
   if (!file) return;
   try {
-    const { id } = loadFontFile(await file.arrayBuffer(), file.name);
-    if (!uploadedFonts.some((f) => f.id === id)) uploadedFonts.push({ id, label: file.name.replace(/\.(ttf|otf)$/i, '') });
+    const data = await file.arrayBuffer();
+    const { id } = loadFontFile(data, file.name);
+    if (!uploadedFonts.some((f) => f.id === id)) uploadedFonts.push({ id, label: file.name.replace(/\.(ttf|otf)$/i, ''), data });
     renderElements();
     setStatus(`Fonte "${file.name}" carregada. Escolha-a no campo Fonte de um texto.`);
   } catch {
@@ -494,23 +496,97 @@ async function recompute() {
   }
 }
 
-exportBtn.addEventListener('click', () => {
-  if (exportBtn.disabled) return;
-  const data = exportBambu3mf(project, solids);
-  const blob = new Blob([data as BlobPart], { type: 'model/3mf' });
+// ---------- Exportação ----------
+const SLICER_LABEL: Record<SlicerTarget, string> = { bambu: 'Bambu Studio', orca: 'OrcaSlicer' };
+const SLICER_KEY = 'plaquinhas.slicer';
+let slicer: SlicerTarget = localStorage.getItem(SLICER_KEY) === 'orca' ? 'orca' : 'bambu';
+function syncSlicer() {
+  for (const r of document.querySelectorAll<HTMLInputElement>('input[name="slicer"]')) r.checked = r.value === slicer;
+  exportBtn.textContent = `Exportar .3mf (${SLICER_LABEL[slicer]})`;
+}
+for (const r of document.querySelectorAll<HTMLInputElement>('input[name="slicer"]')) {
+  r.addEventListener('change', () => {
+    slicer = r.value as SlicerTarget;
+    localStorage.setItem(SLICER_KEY, slicer);
+    syncSlicer();
+  });
+}
+
+function download(data: BlobPart, type: string, name: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  a.download = `plaquinha-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.3mf`;
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  setStatus(`Exportado: ${a.download}. Abra no Bambu Studio para fatiar.`);
+}
+
+exportBtn.addEventListener('click', () => {
+  if (exportBtn.disabled) return;
+  const data = export3mf(project, solids, slicer);
+  const name = projectFileName(new Date()).replace(/\.plaquinha\.json$/, '.3mf');
+  download(data as BlobPart, 'model/3mf', name);
+  setStatus(`Exportado: ${name}. Abra no ${SLICER_LABEL[slicer]} para fatiar.`);
+});
+
+// ---------- Projeto ----------
+type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) =>
+  Promise<{ createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }> }>;
+
+$('save-project').addEventListener('click', async () => {
+  const text = serializeProject(project, uploadedFonts);
+  const name = projectFileName(new Date());
+  const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
+  if (picker) {
+    try {
+      const handle = await picker({ suggestedName: name, types: [{ description: 'Projeto de plaquinha', accept: { 'application/json': ['.json'] } }] });
+      const w = await handle.createWritable();
+      await w.write(text);
+      await w.close();
+      setStatus('Projeto salvo.');
+    } catch (err) {
+      if ((err as DOMException)?.name !== 'AbortError') setStatus('Não foi possível salvar o projeto.');
+    }
+    return;
+  }
+  download(text, 'application/json', name);
+  setStatus(`Projeto salvo: ${name}.`);
+});
+
+$<HTMLInputElement>('open-project').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const { project: loaded, fonts, warnings } = parseProjectFile(await file.text());
+    const usable: StoredFont[] = [];
+    for (const f of fonts) {
+      try {
+        loadFontFile(f.data, f.id.replace(/^upload:/, ''));
+        usable.push(f);
+      } catch {
+        warnings.push(`A fonte "${f.label}" do arquivo está corrompida.`);
+      }
+    }
+    for (const f of usable) if (!uploadedFonts.some((u) => u.id === f.id)) uploadedFonts.push(f);
+    Object.assign(project, loaded);
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="shape"]')) r.checked = r.value === project.plate.shape;
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) r.checked = r.value === project.plate.mode;
+    syncPlateInputs();
+    syncProfileInputs();
+    renderSpools();
+    renderElements();
+    schedule();
+    setStatus([`Projeto "${file.name}" aberto.`, ...warnings].join(' '));
+  } catch (err) {
+    setStatus(err instanceof ProjectFileError ? err.message : `Não deu para abrir "${file.name}".`);
+  }
 });
 
 syncPlateInputs();
+syncSlicer();
 renderSpools();
 renderElements();
 schedule();

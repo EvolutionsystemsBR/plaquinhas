@@ -85,3 +85,13 @@ export function mirrorX(ps: Polygon[]): Polygon[] {
   const m = (r: Ring): Ring => r.map(([x, y]) => [-x, y] as [number, number]);
   return ps.map((p) => ({ outer: orient(m(p.outer), true), holes: p.holes.map((h) => orient(m(h), false)) }));
 }
+
+/** Offset (positivo = engorda) com junção arredondada; tolerância de arco 0,05 mm. */
+export function offset(ps: Polygon[], deltaMm: number): Polygon[] {
+  if (!ps.length) return [];
+  const co = new ClipperLib.ClipperOffset(2, 0.05 * SCALE);
+  co.AddPaths(toPaths(ps), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+  const tree = new ClipperLib.PolyTree();
+  co.Execute(tree, deltaMm * SCALE);
+  return treeToPolygons(tree);
+}

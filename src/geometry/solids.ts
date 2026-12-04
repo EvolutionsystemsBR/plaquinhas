@@ -1,7 +1,7 @@
 import earcut from 'earcut';
 import type { ColorRegion, Mesh, Polygon, Project, Solid } from '../model/types';
 import { plateOutline } from './outline';
-import { mirrorX } from './poly';
+import { mirrorX, union } from './poly';
 
 function appendMesh(into: Mesh, m: Mesh): Mesh {
   const offset = into.vertices.length / 3;
@@ -60,7 +60,9 @@ export function buildSolids(project: Project, regions: ColorRegion[]): Solid[] {
   const { plate } = project;
   const T = plate.thicknessMm;
   const flush = plate.mode === 'flush';
-  const outline = flush ? mirrorX([plateOutline(plate)]) : [plateOutline(plate)];
+  // No contorno, as regiões ladrilham o outline: a união delas é o próprio contorno.
+  const base = plate.shape === 'contour' ? union(regions.flatMap((r) => r.polygons)) : [plateOutline(plate)];
+  const outline = flush ? mirrorX(base) : base;
   const body = () => (flush ? extrude(outline, plate.artDepthMm, T) : extrude(outline, 0, T));
   const perSlot = new Map<number, number>();
   for (const r of regions) if ((r.heightMm ?? 1) > 0) perSlot.set(r.slot, (perSlot.get(r.slot) ?? 0) + 1);

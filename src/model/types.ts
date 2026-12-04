@@ -6,7 +6,9 @@ export type Ring = [number, number][];
 export interface Polygon { outer: Ring; holes: Ring[] }
 
 export interface PlateSpec {
-  shape: 'rect' | 'circle';
+  /** 'contour' acompanha a arte com marginMm de folga; largura/altura são ignoradas. */
+  shape: 'rect' | 'circle' | 'contour';
+  marginMm: number;
   /** No círculo, widthMm é o diâmetro. */
   widthMm: number;
   heightMm: number;
@@ -40,13 +42,46 @@ export interface TextElement {
   heightMm?: number;
 }
 
+/** Uma cor da imagem quantizada: polígonos em pixels (y para cima); slot null = Ignorar. */
+export interface ImageLayer { hex: string; slot: Slot | null; polygons: Polygon[] }
+
+export interface ImageElement {
+  id: string;
+  kind: 'image';
+  name: string;
+  pxWidth: number;
+  pxHeight: number;
+  colorCount: 2 | 3 | 4;
+  /** Imagem já reduzida (PNG), para quantizar de novo ao mudar o número de cores. */
+  sourceDataUrl: string;
+  layers: ImageLayer[];
+  widthMm: number;
+  xMm: number;
+  yMm: number;
+  heightMm?: number;
+}
+
+export interface IconElement {
+  id: string;
+  kind: 'icon';
+  iconId: string;
+  /** Maior lado do ícone. */
+  sizeMm: number;
+  xMm: number;
+  yMm: number;
+  slot: Slot;
+  heightMm?: number;
+}
+
+export type PlateElement = TextElement | ImageElement | IconElement;
+
 export interface SlotColor { slot: Slot; hex: string }
 export interface PrintProfile { nozzleMm: Nozzle; layerHeightMm: number }
 
 export interface Project {
   version: 1;
   plate: PlateSpec;
-  elements: TextElement[];
+  elements: PlateElement[];
   slots: SlotColor[];
   profile: PrintProfile;
 }

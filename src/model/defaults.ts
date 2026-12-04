@@ -14,6 +14,7 @@ export function defaultProject(): Project {
       widthMm: 80,
       heightMm: 30,
       cornerRadiusMm: 3,
+      marginMm: 3,
       thicknessMm: 3,
       mode: 'flush',
       artDepthMm: 0.6,

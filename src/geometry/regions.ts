@@ -1,8 +1,22 @@
 import type { Font } from 'opentype.js';
-import type { ColorRegion, Polygon, Project, Slot } from '../model/types';
-import { elementHeight, plateOutline } from './outline';
+import type { ColorRegion, PlateElement, Polygon, Project, Slot } from '../model/types';
+import { contourOutline, elementHeight, plateOutline } from './outline';
 import { area, difference, intersection, union } from './poly';
 import { textToPolygons } from './text';
+import { iconToPolygons } from '../icons';
+import { imageLayerToMm } from '../art/trace';
+
+/** Formas de um elemento em mm, por slot (uma imagem pode ter várias cores). */
+export function elementShapes(el: PlateElement, fonts: Map<string, Font>): { slot: Slot; polygons: Polygon[] }[] {
+  if (el.kind === 'text') {
+    const font = fonts.get(el.fontId);
+    return font ? [{ slot: el.slot, polygons: textToPolygons(font, el) }] : [];
+  }
+  if (el.kind === 'icon') return [{ slot: el.slot, polygons: iconToPolygons(el.iconId, el) }];
+  return el.layers
+    .filter((l) => l.slot !== null)
+    .map((l) => ({ slot: l.slot as Slot, polygons: imageLayerToMm(l.polygons, el.pxWidth, el.pxHeight, el) }));
+}
 
 /** Área abaixo da qual uma região é tratada como vazia (mm²). */
 const EMPTY_AREA_MM2 = 1e-6;
@@ -12,7 +26,11 @@ const EMPTY_AREA_MM2 = 1e-6;
  * a arte é recortada pelo contorno e o restante vira a base.
  */
 export function buildRegions(project: Project, fonts: Map<string, Font>): ColorRegion[] {
-  const outline = [plateOutline(project.plate)];
+  const shapes = project.elements.map((el) => elementShapes(el, fonts).filter((sh) => sh.polygons.length));
+  const outline =
+    project.plate.shape === 'contour'
+      ? contourOutline(shapes.flat().flatMap((sh) => sh.polygons), project.plate.marginMm)
+      : [plateOutline(project.plate)];
   const relief = project.plate.mode === 'relief';
   // No relevo, cada altura vira uma região própria; no nivelado, tudo fica na mesma profundidade.
   const groups = new Map<string, { slot: Slot; heightMm?: number; polys: Polygon[] }>();
@@ -25,13 +43,15 @@ export function buildRegions(project: Project, fonts: Map<string, Font>): ColorR
   let occupied: Polygon[] = [];
 
   for (let i = project.elements.length - 1; i >= 0; i--) {
-    const el = project.elements[i];
-    const font = fonts.get(el.fontId);
-    if (!font) continue;
-    const polys = intersection(textToPolygons(font, el), outline);
-    if (!polys.length) continue;
-    add(el.slot, elementHeight(project, el), difference(polys, occupied));
-    occupied = union([...occupied, ...polys]);
+    const h = elementHeight(project, project.elements[i]);
+    const claimed: Polygon[] = [];
+    for (const sh of shapes[i]) {
+      const polys = intersection(sh.polygons, outline);
+      if (!polys.length) continue;
+      add(sh.slot, h, difference(polys, occupied));
+      claimed.push(...polys);
+    }
+    if (claimed.length) occupied = union([...occupied, ...claimed]);
   }
   add(project.plate.baseSlot, 0, difference(outline, occupied));
 

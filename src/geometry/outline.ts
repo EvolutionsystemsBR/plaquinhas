@@ -1,4 +1,5 @@
-import type { PlateSpec, Polygon, Project, Ring } from '../model/types';
+import type { ColorRegion, PlateSpec, Polygon, Project, Ring } from '../model/types';
+import { offset, union } from './poly';
 import { A1_PROFILE } from '../model/defaults';
 
 const CORNER_SEGMENTS = 16;
@@ -39,10 +40,11 @@ export function plateOutline(plate: PlateSpec): Polygon {
 export function validatePlate(plate: PlateSpec): string[] {
   const errors: string[] = [];
   const h = plate.shape === 'circle' ? plate.widthMm : plate.heightMm;
-  const sizes = [plate.widthMm, h, plate.thicknessMm];
+  const contour = plate.shape === 'contour';
+  const sizes = contour ? [plate.marginMm, plate.thicknessMm] : [plate.widthMm, h, plate.thicknessMm];
   if (plate.mode === 'flush') sizes.push(plate.artDepthMm);
   if (sizes.some((v) => !(v > 0))) errors.push('Medidas precisam ser maiores que zero.');
-  if (plate.widthMm > A1_PROFILE.bedMm || h > A1_PROFILE.bedMm) {
+  if (!contour && (plate.widthMm > A1_PROFILE.bedMm || h > A1_PROFILE.bedMm)) {
     errors.push(`Plaquinha maior que a área da A1 (${A1_PROFILE.bedMm} mm).`);
   }
   if (plate.mode === 'flush' && plate.thicknessMm > 0 && plate.thicknessMm <= plate.artDepthMm) {
@@ -61,4 +63,22 @@ export function validateProject(project: Project): string[] {
     errors.push('Altura sobre a placa precisa ser maior que zero.');
   }
   return errors;
+}
+
+/** Contorno que acompanha a arte: offset arredondado de marginMm, sem furos internos. */
+export function contourOutline(art: Polygon[], marginMm: number): Polygon[] {
+  return union(offset(union(art), marginMm).map((p) => ({ outer: p.outer, holes: [] })));
+}
+
+/** Validação que depende da geometria já montada (formato contorno). */
+export function validateLayout(regions: ColorRegion[]): string[] {
+  const all = regions.flatMap((r) => r.polygons);
+  if (!all.length) return ['O formato contorno precisa de pelo menos um elemento.'];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of all) for (const [x, y] of p.outer) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+  const bed = A1_PROFILE.bedMm;
+  return maxX - minX > bed + 1e-6 || maxY - minY > bed + 1e-6 ? [`Plaquinha maior que a área da A1 (${bed} mm).`] : [];
 }

@@ -139,7 +139,7 @@ function renderTexts() {
     return;
   }
   list.replaceChildren(
-    ...project.elements.map((el) => {
+    ...project.elements.filter((e): e is TextElement => e.kind === 'text').map((el) => {
       const item = document.createElement('div');
       item.className = 'text-item';
       item.style.setProperty('--c', colorOf(el.slot));
@@ -265,7 +265,7 @@ async function recompute() {
   if (errors.length) { exportBtn.disabled = true; return; }
 
   const fonts = new Map<string, Font>();
-  for (const id of new Set(project.elements.map((e) => e.fontId))) {
+  for (const id of new Set(project.elements.flatMap((e) => (e.kind === 'text' ? [e.fontId] : [])))) {
     try {
       fonts.set(id, getFont(id) ?? (await loadFont(id)));
     } catch {

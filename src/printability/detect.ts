@@ -20,10 +20,11 @@ export interface Issue {
 export const limits = (nozzle: number) => ({ minLineMm: 1.5 * nozzle, minGapMm: nozzle, minIslandMm2: (2 * nozzle) ** 2 });
 
 /**
- * Sobras da abertura menores que isto (× largura mínima²) são cantos arredondados, não traços:
- * um canto reto deixa ≈ 0,054 × mín²; cantos agudos de letras ficam abaixo de 0,25.
+ * Sobras da abertura menores que isto (× largura mínima²) não contam: cantos arredondados (≈ 0,054 × mín²)
+ * e afinamentos onde um traço encontra outro. Na prática, um traço fino só conta se for mais comprido
+ * que cerca de uma largura mínima.
  */
-const SLIVER_FACTOR = 0.25;
+const SLIVER_FACTOR = 0.5;
 const SPLIT_EPS_MM = 0.005;
 
 function perimeter(p: Polygon): number {

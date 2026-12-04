@@ -67,7 +67,13 @@ export function quantize(rgba: Uint8ClampedArray, w: number, h: number, k: numbe
   return { palette, labels };
 }
 
-/** Um passe 3×3: pixel com menos de 2 vizinhos iguais vira a moda dos vizinhos (remove ruído de JPG). */
+/**
+ * Pixels com menos vizinhos iguais que isto são trocados pela moda dos vizinhos: remove ruído de JPG
+ * e franjas de 1 px criadas pela suavização das bordas, preservando cantos de formas (3 vizinhos).
+ */
+const MIN_SAME_NEIGHBORS = 3;
+
+/** Um passe 3×3 de limpeza dos rótulos. */
 export function majorityFilter(labels: Uint8Array, w: number, h: number): Uint8Array {
   const out = labels.slice();
   const tally = new Map<number, number>();
@@ -84,7 +90,7 @@ export function majorityFilter(labels: Uint8Array, w: number, h: number): Uint8A
         if (l === own) same++;
         tally.set(l, (tally.get(l) ?? 0) + 1);
       }
-      if (same >= 2 || !tally.size) continue;
+      if (same >= MIN_SAME_NEIGHBORS || !tally.size) continue;
       let best = own, bestN = -1;
       for (const [l, c] of tally) if (c > bestN) { best = l; bestN = c; }
       out[y * w + x] = best;

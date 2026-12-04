@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildRegions, elementShapes } from '../src/geometry/regions';
 import { buildSolids } from '../src/geometry/solids';
-import { validateLayout, validatePlate } from '../src/geometry/outline';
+import { contourPieces, validateLayout, validatePlate } from '../src/geometry/outline';
 import { area, union } from '../src/geometry/poly';
 import { defaultProject } from '../src/model/defaults';
 import type { IconElement, ImageElement, PlateElement, Polygon, Project, Slot, TextElement } from '../src/model/types';
@@ -94,5 +94,14 @@ describe('validation', () => {
   });
   it('validateLayout: normal plate is fine', () => {
     expect(validateLayout(buildRegions(project([text()]), fonts))).toEqual([]);
+  });
+});
+
+describe('contourPieces', () => {
+  it('counts separate pieces of the contour', () => {
+    const far = project([icon({ xMm: -40 }), icon({ xMm: 40 })], { shape: 'contour', marginMm: 3 });
+    expect(contourPieces(buildRegions(far, fonts))).toBe(2);
+    const near = project([icon({ xMm: -5 }), icon({ xMm: 5 })], { shape: 'contour', marginMm: 3 });
+    expect(contourPieces(buildRegions(near, fonts))).toBe(1);
   });
 });

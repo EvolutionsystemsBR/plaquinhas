@@ -82,3 +82,8 @@ export function validateLayout(regions: ColorRegion[]): string[] {
   const bed = A1_PROFILE.bedMm;
   return maxX - minX > bed + 1e-6 || maxY - minY > bed + 1e-6 ? [`Plaquinha maior que a área da A1 (${bed} mm).`] : [];
 }
+
+/** Quantas peças separadas a placa tem (no contorno, elementos distantes viram peças soltas). */
+export function contourPieces(regions: ColorRegion[]): number {
+  return union(regions.flatMap((r) => r.polygons)).length;
+}

@@ -40,6 +40,18 @@ describe('majorityFilter', () => {
     const out = majorityFilter(labels, w, h);
     expect(out[12]).toBe(0);
   });
+  it('removes one-pixel-wide fringes between two colors', () => {
+    const w = 10, h = 10;
+    // Coluna 4 é uma franja de 1 px (rótulo 2) entre as cores 0 e 1.
+    const labels = new Uint8Array(w * h).map((_, i) => ((i % w) < 4 ? 0 : (i % w) === 4 ? 2 : 1));
+    const out = majorityFilter(labels, w, h);
+    expect([...out].filter((l) => l === 2)).toHaveLength(0);
+  });
+  it('keeps the corners of small squares', () => {
+    const w = 8, h = 8;
+    const labels = new Uint8Array(w * h).map((_, i) => ((i % w) >= 2 && (i % w) < 5 && Math.floor(i / w) >= 2 && Math.floor(i / w) < 5 ? 1 : 0));
+    expect([...majorityFilter(labels, w, h)]).toEqual([...labels]);
+  });
   it('keeps solid shapes', () => {
     const w = 6, h = 6;
     const labels = new Uint8Array(w * h).map((_, i) => ((i % w) < 3 ? 0 : 1));

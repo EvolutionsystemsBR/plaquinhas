@@ -75,3 +75,20 @@ button, .file { font: inherit; font-size: 14px; border-radius: 6px; padding: 8px
 .hint-inline { margin: 0; font-size: 13px; color: var(--muted); }
 .field textarea { resize: vertical; line-height: 1.35; }
 [hidden] { display: none !important; }
+#elements { display: grid; gap: 10px; }
+.item-head { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.item-head img { width: 44px; height: 44px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+.layers { display: grid; gap: 6px; }
+.layer-row { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: center; }
+.layer-row select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); }
+.icon-dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: min(560px, 92vw); background: var(--panel); color: var(--ink); }
+.icon-dialog::backdrop { background: rgba(35, 39, 43, 0.35); }
+.icon-dialog h2 { font-size: 20px; margin-bottom: 10px; }
+.icon-dialog .field input { font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin: 12px 0; max-height: 50vh; overflow-y: auto; }
+.icon-grid button { aspect-ratio: 1; display: grid; place-items: center; background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 0; }
+.icon-grid button:hover { border-color: var(--ink); }
+.icon-item { --c: var(--ink); }
+.warnings { margin: 0 0 10px; font-size: 14px; color: #8a5a00; }
+.warnings:empty { display: none; }

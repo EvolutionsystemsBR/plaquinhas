@@ -1,4 +1,5 @@
 import displayFontUrl from '../fonts/oswald-700.woff?url';
+import iconUrl from './icon.svg?url';
 import type { Font } from 'opentype.js';
 import { BUILTIN_FONTS, getFont, loadFont, loadFontFile } from '../fonts';
 import { buildRegions } from '../geometry/regions';
@@ -23,6 +24,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const style = document.createElement('style');
 style.textContent = `@font-face { font-family: 'Plaquinhas Display'; src: url(${displayFontUrl}) format('woff'); font-weight: 700; }`;
 document.head.appendChild(style);
+document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/svg+xml', href: iconUrl }));
 
 const project: Project = defaultProject();
 project.elements.push(newText('PLAQUINHA'));

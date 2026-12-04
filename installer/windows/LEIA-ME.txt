@@ -1,0 +1,9 @@
+Plaquinhas — instalação no Windows
+
+1. Extraia esta pasta (botão direito > Extrair tudo).
+2. Dê dois cliques em instalar.bat.
+   Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" > "Executar assim mesmo".
+3. Pronto: o ícone Plaquinhas aparece na Área de Trabalho e no Menu Iniciar.
+
+O app abre numa janela própria do Edge ou do Chrome e funciona sem internet.
+Para remover: desinstalar.bat (seus projetos .plaquinha.json não são apagados).
